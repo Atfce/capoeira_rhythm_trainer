@@ -1,5 +1,5 @@
-import type { SoundLayer, Preset } from '../types'
-import { SOUND_LAYERS } from '../types'
+import type { TrackId, Preset, PresetTrack, PatternStep } from '../types'
+import { TRACK_IDS } from '../types'
 import { SampleManager } from './SampleManager'
 
 const LOOKAHEAD_MS = 25
@@ -9,8 +9,7 @@ export class AudioEngine {
   private context: AudioContext | null = null
   private sampleManager: SampleManager | null = null
   private masterGain: GainNode | null = null
-  private layerGains = new Map<SoundLayer, GainNode>()
-  private layerVolumes = new Map<SoundLayer, number>()
+  private trackGains = new Map<TrackId, GainNode>()
 
   private schedulerTimer: ReturnType<typeof setInterval> | null = null
   private nextStepTime = 0
@@ -19,7 +18,7 @@ export class AudioEngine {
   private _bpm = 100
   private _stepsPerBeat = 4
   private _totalSteps = 16
-  private _pattern = new Map<SoundLayer, (0 | 1)[]>()
+  private _tracks = new Map<TrackId, PresetTrack>()
 
   onStepChange: ((step: number) => void) | null = null
 
@@ -34,11 +33,10 @@ export class AudioEngine {
     this.masterGain = this.context.createGain()
     this.masterGain.connect(this.context.destination)
 
-    for (const layer of SOUND_LAYERS) {
+    for (const trackId of TRACK_IDS) {
       const gain = this.context.createGain()
       gain.connect(this.masterGain)
-      this.layerGains.set(layer, gain)
-      this.layerVolumes.set(layer, 0.8)
+      this.trackGains.set(trackId, gain)
     }
 
     this.sampleManager = new SampleManager(this.context)
@@ -57,9 +55,9 @@ export class AudioEngine {
     this._stepsPerBeat = preset.stepsPerBeat
     this._totalSteps = preset.steps
 
-    this._pattern.clear()
-    for (const layer of SOUND_LAYERS) {
-      this._pattern.set(layer, preset.pattern[layer])
+    this._tracks.clear()
+    for (const trackId of TRACK_IDS) {
+      this._tracks.set(trackId, preset.tracks[trackId])
     }
 
     this._currentStep = 0
@@ -91,19 +89,11 @@ export class AudioEngine {
     this._bpm = bpm
   }
 
-  setLayerVolume(layer: SoundLayer, volume: number): void {
-    this.layerVolumes.set(layer, volume)
-    const gain = this.layerGains.get(layer)
+  // gainValue 应该是已经过 volumeToGain() 转换的值 (0~1)
+  setTrackGain(trackId: TrackId, gainValue: number): void {
+    const gain = this.trackGains.get(trackId)
     if (gain && this.context) {
-      gain.gain.setValueAtTime(volume, this.context.currentTime)
-    }
-  }
-
-  setLayerMute(layer: SoundLayer, muted: boolean): void {
-    const gain = this.layerGains.get(layer)
-    if (gain && this.context) {
-      const vol = muted ? 0 : (this.layerVolumes.get(layer) ?? 0.8)
-      gain.gain.setValueAtTime(vol, this.context.currentTime)
+      gain.gain.setValueAtTime(gainValue, this.context.currentTime)
     }
   }
 
@@ -119,34 +109,44 @@ export class AudioEngine {
     if (!this.context || !this._isPlaying) return
 
     while (this.nextStepTime < this.context.currentTime + SCHEDULE_AHEAD_S) {
-      this.scheduleNote(this._currentStep, this.nextStepTime)
+      this.scheduleStep(this._currentStep, this.nextStepTime)
       const stepToReport = this._currentStep
       this.nextStepTime += this.stepDuration()
       this._currentStep = (this._currentStep + 1) % this._totalSteps
-
       this.onStepChange?.(stepToReport)
     }
   }
 
-  private scheduleNote(step: number, time: number): void {
+  private scheduleStep(step: number, time: number): void {
     if (!this.context || !this.sampleManager) return
 
-    for (const layer of SOUND_LAYERS) {
-      const pattern = this._pattern.get(layer)
-      if (!pattern || pattern[step] !== 1) continue
+    for (const trackId of TRACK_IDS) {
+      const track = this._tracks.get(trackId)
+      if (!track) continue
 
-      const buffer = this.sampleManager.getBuffer(layer)
-      if (!buffer) continue
+      const stepData: PatternStep = track.pattern[step]
+      if (!stepData) continue
 
-      const source = this.context.createBufferSource()
-      source.buffer = buffer
-      const gain = this.layerGains.get(layer)
-      if (gain) {
-        source.connect(gain)
-      } else {
-        source.connect(this.context.destination)
+      const trackGain = this.trackGains.get(trackId)
+      if (!trackGain) continue
+
+      for (const articulationKey of stepData) {
+        const articulation = track.articulations[articulationKey]
+        if (!articulation) continue
+
+        const buffer = this.sampleManager.getBuffer(articulation.sample)
+        if (!buffer) continue
+
+        // per-note gain node for articulation 相对音量
+        const noteGain = this.context.createGain()
+        noteGain.gain.setValueAtTime(articulation.gain, time)
+        noteGain.connect(trackGain)
+
+        const source = this.context.createBufferSource()
+        source.buffer = buffer
+        source.connect(noteGain)
+        source.start(time)
       }
-      source.start(time)
     }
   }
 

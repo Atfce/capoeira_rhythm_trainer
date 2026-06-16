@@ -1,13 +1,14 @@
 import { ref, readonly, type Ref } from 'vue'
 import { AudioEngine } from '../audio/AudioEngine'
-import type { Preset, SampleStatus, SoundLayer } from '../types'
+import { volumeToGain } from '../audio/volume'
+import type { Preset, SampleStatus, SampleId, TrackId } from '../types'
 
 let engine: AudioEngine | null = null
 
 const isPlaying = ref(false)
 const currentStep = ref(-1)
 const initialized = ref(false)
-const sampleStatuses = ref<Record<SoundLayer, SampleStatus> | null>(null)
+const sampleStatuses = ref<Record<SampleId, SampleStatus> | null>(null)
 
 function getEngine(): AudioEngine {
   if (!engine) {
@@ -27,14 +28,12 @@ async function initEngine(): Promise<void> {
 }
 
 function start(preset: Preset): void {
-  const e = getEngine()
-  e.start(preset)
+  getEngine().start(preset)
   isPlaying.value = true
 }
 
 function stop(): void {
-  const e = getEngine()
-  e.stop()
+  getEngine().stop()
   isPlaying.value = false
   currentStep.value = -1
 }
@@ -43,10 +42,11 @@ function setBpm(bpm: number): void {
   getEngine().setBpm(bpm)
 }
 
-function syncLayerVolume(layer: SoundLayer, volume: number, muted: boolean): void {
+// volume100: 0-100 UI 值，内部转换后传给引擎
+function syncTrack(trackId: TrackId, volume100: number, muted: boolean): void {
   if (!initialized.value) return
-  const effectiveVol = muted ? 0 : volume
-  getEngine().setLayerVolume(layer, effectiveVol)
+  const gain = muted ? 0 : volumeToGain(volume100)
+  getEngine().setTrackGain(trackId, gain)
 }
 
 export function useAudioEngine() {
@@ -54,11 +54,11 @@ export function useAudioEngine() {
     isPlaying: readonly(isPlaying) as Ref<boolean>,
     currentStep: readonly(currentStep) as Ref<number>,
     initialized: readonly(initialized) as Ref<boolean>,
-    sampleStatuses: readonly(sampleStatuses) as Ref<Record<SoundLayer, SampleStatus> | null>,
+    sampleStatuses: readonly(sampleStatuses) as Ref<Record<SampleId, SampleStatus> | null>,
     initEngine,
     start,
     stop,
     setBpm,
-    syncLayerVolume,
+    syncTrack,
   }
 }

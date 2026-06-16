@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import type { LayerPattern, SoundLayer } from '../types'
-import { SOUND_LAYERS, LAYER_LABELS } from '../types'
+import type { TrackId, Preset, PatternStep } from '../types'
+import { TRACK_IDS, TRACK_LABELS } from '../types'
 
 const { totalSteps } = defineProps<{
-  pattern: LayerPattern
+  preset: Preset
   currentStep: number
   totalSteps: number
-  effectiveMutes: Record<SoundLayer, boolean>
+  effectiveMutes: Record<TrackId, boolean>
 }>()
+
+function stepLabel(step: PatternStep): string {
+  if (!step || step.length === 0) return ''
+  return step.join('+')
+}
 </script>
 
 <template>
@@ -15,21 +20,21 @@ const { totalSteps } = defineProps<{
     <h3 class="section-title">Pattern</h3>
     <div class="grid-scroll">
       <div class="pattern-grid">
-        <template v-for="layer in SOUND_LAYERS" :key="layer">
-          <div class="row-label" :class="{ dimmed: effectiveMutes[layer] }">
-            {{ LAYER_LABELS[layer] }}
+        <template v-for="trackId in TRACK_IDS" :key="trackId">
+          <div class="row-label" :class="{ dimmed: effectiveMutes[trackId] }">
+            {{ TRACK_LABELS[trackId] }}
           </div>
           <div
-            v-for="step in totalSteps"
-            :key="step - 1"
+            v-for="s in totalSteps"
+            :key="s - 1"
             class="cell"
             :class="{
-              active: pattern[layer][step - 1] === 1,
-              'current-step': step - 1 === currentStep,
-              dimmed: effectiveMutes[layer],
+              active: preset.tracks[trackId].pattern[s - 1] !== null,
+              'current-step': s - 1 === currentStep,
+              dimmed: effectiveMutes[trackId],
             }"
           >
-            <span v-if="pattern[layer][step - 1] === 1">{{ LAYER_LABELS[layer][0] }}</span>
+            <span class="cell-text">{{ stepLabel(preset.tracks[trackId].pattern[s - 1]) }}</span>
           </div>
         </template>
       </div>
@@ -58,7 +63,7 @@ const { totalSteps } = defineProps<{
 
 .pattern-grid {
   display: grid;
-  grid-template-columns: 60px repeat(v-bind(totalSteps), var(--cell-size));
+  grid-template-columns: 72px repeat(v-bind(totalSteps), var(--cell-size));
   gap: 3px;
   min-width: fit-content;
 }
@@ -82,15 +87,24 @@ const { totalSteps } = defineProps<{
   justify-content: center;
   border-radius: 4px;
   background: var(--bg-card);
-  font-size: 0.7rem;
+  transition: background 0.08s, box-shadow 0.08s, opacity 0.15s;
+}
+
+.cell-text {
+  font-size: 0.55rem;
   font-weight: 700;
   color: var(--text-secondary);
-  transition: background 0.08s, box-shadow 0.08s, opacity 0.15s;
+  line-height: 1.2;
+  text-align: center;
+  word-break: break-all;
+}
+
+.cell.active .cell-text {
+  color: #fff;
 }
 
 .cell.active {
   background: var(--accent);
-  color: #fff;
 }
 
 .cell.current-step {
@@ -111,13 +125,13 @@ const { totalSteps } = defineProps<{
     --cell-size: 32px;
   }
 
-  .cell {
-    font-size: 0.6rem;
+  .cell-text {
+    font-size: 0.45rem;
   }
 
   .row-label {
     font-size: 0.7rem;
-    width: 48px;
+    width: 56px;
   }
 }
 </style>

@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import type { SoundLayer } from '../types'
+import type { TrackId, MixerTrackState } from '../types'
+import { TRACK_IDS } from '../types'
 import MixerChannel from './MixerChannel.vue'
 
 defineProps<{
-  layers: SoundLayer[]
-  volumes: Record<SoundLayer, number>
-  mutes: Record<SoundLayer, boolean>
-  solos: Record<SoundLayer, boolean>
-  effectiveMutes: Record<SoundLayer, boolean>
+  trackStates: Record<TrackId, MixerTrackState>
+  effectiveMutes: Record<TrackId, boolean>
 }>()
 
 const emit = defineEmits<{
-  'update:volume': [layer: SoundLayer, value: number]
-  'toggle-mute': [layer: SoundLayer]
-  'toggle-solo': [layer: SoundLayer]
+  'update:volume': [trackId: TrackId, value: number]
+  'toggle-mute': [trackId: TrackId]
+  'toggle-solo': [trackId: TrackId]
 }>()
 </script>
 
@@ -21,16 +19,16 @@ const emit = defineEmits<{
   <div class="mixer-panel">
     <h3 class="section-title">Mixer</h3>
     <MixerChannel
-      v-for="layer in layers"
-      :key="layer"
-      :layer="layer"
-      :volume="volumes[layer]"
-      :muted="mutes[layer]"
-      :soloed="solos[layer]"
-      :effectively-muted="effectiveMutes[layer]"
-      @update:volume="(v: number) => emit('update:volume', layer, v)"
-      @toggle-mute="emit('toggle-mute', layer)"
-      @toggle-solo="emit('toggle-solo', layer)"
+      v-for="trackId in TRACK_IDS"
+      :key="trackId"
+      :track-id="trackId"
+      :volume="trackStates[trackId].volume"
+      :muted="trackStates[trackId].muted"
+      :soloed="trackStates[trackId].soloed"
+      :effectively-muted="effectiveMutes[trackId]"
+      @update:volume="(v: number) => emit('update:volume', trackId, v)"
+      @toggle-mute="emit('toggle-mute', trackId)"
+      @toggle-solo="emit('toggle-solo', trackId)"
     />
   </div>
 </template>

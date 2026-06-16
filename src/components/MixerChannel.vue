@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { SoundLayer } from '../types'
-import { LAYER_LABELS } from '../types'
+import type { TrackId } from '../types'
+import { TRACK_LABELS } from '../types'
 
 defineProps<{
-  layer: SoundLayer
+  trackId: TrackId
   volume: number
   muted: boolean
   soloed: boolean
@@ -19,17 +19,19 @@ const emit = defineEmits<{
 
 <template>
   <div class="mixer-channel" :class="{ dimmed: effectivelyMuted }">
-    <span class="layer-name">{{ LAYER_LABELS[layer] }}</span>
+    <span class="track-name">{{ TRACK_LABELS[trackId] }}</span>
 
     <input
       type="range"
       class="volume-slider"
       :min="0"
-      :max="1"
-      :step="0.01"
+      :max="100"
+      :step="1"
       :value="volume"
       @input="emit('update:volume', +($event.target as HTMLInputElement).value)"
     />
+
+    <span class="volume-value">{{ volume }}</span>
 
     <button
       class="btn-mute"
@@ -62,8 +64,8 @@ const emit = defineEmits<{
   opacity: 0.35;
 }
 
-.layer-name {
-  width: 56px;
+.track-name {
+  width: 72px;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-secondary);
@@ -71,6 +73,14 @@ const emit = defineEmits<{
 
 .volume-slider {
   flex: 1;
+}
+
+.volume-value {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: center;
+  color: var(--text-secondary);
 }
 
 .btn-mute,

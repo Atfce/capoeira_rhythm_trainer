@@ -1,61 +1,58 @@
-import type { SoundLayer, SampleStatus } from '../types'
-import { SOUND_LAYERS } from '../types'
+import type { SampleId, SampleStatus } from '../types'
+import { ALL_SAMPLE_IDS } from '../types'
 
-const SAMPLE_PATHS: Record<SoundLayer, string> = {
-  bass: '/audio/pandeiro_bass.wav',
-  slap: '/audio/pandeiro_slap.wav',
-  jingle: '/audio/pandeiro_jingle.wav',
-  shake: '/audio/pandeiro_shake.wav',
+function sampleIdToPath(id: SampleId): string {
+  return `/audio/${id}.wav`
 }
 
 export class SampleManager {
   private context: AudioContext
-  private buffers = new Map<SoundLayer, AudioBuffer | null>()
-  private statuses = new Map<SoundLayer, SampleStatus>()
+  private buffers = new Map<SampleId, AudioBuffer | null>()
+  private statuses = new Map<SampleId, SampleStatus>()
 
   constructor(context: AudioContext) {
     this.context = context
-    for (const layer of SOUND_LAYERS) {
-      this.buffers.set(layer, null)
-      this.statuses.set(layer, { loaded: false, error: false })
+    for (const id of ALL_SAMPLE_IDS) {
+      this.buffers.set(id, null)
+      this.statuses.set(id, { loaded: false, error: false })
     }
   }
 
   async loadAll(): Promise<void> {
     const results = await Promise.allSettled(
-      SOUND_LAYERS.map(async (layer) => {
-        const response = await fetch(SAMPLE_PATHS[layer])
+      ALL_SAMPLE_IDS.map(async (id) => {
+        const response = await fetch(sampleIdToPath(id))
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`)
         }
         const arrayBuffer = await response.arrayBuffer()
         const audioBuffer = await this.context.decodeAudioData(arrayBuffer)
-        this.buffers.set(layer, audioBuffer)
-        this.statuses.set(layer, { loaded: true, error: false })
+        this.buffers.set(id, audioBuffer)
+        this.statuses.set(id, { loaded: true, error: false })
       })
     )
 
     for (let i = 0; i < results.length; i++) {
       if (results[i].status === 'rejected') {
-        const layer = SOUND_LAYERS[i]
+        const id = ALL_SAMPLE_IDS[i]
         console.warn(
-          `[SampleManager] Failed to load "${layer}" from ${SAMPLE_PATHS[layer]}:`,
+          `[SampleManager] Failed to load "${id}" from ${sampleIdToPath(id)}:`,
           (results[i] as PromiseRejectedResult).reason
         )
-        this.buffers.set(layer, null)
-        this.statuses.set(layer, { loaded: false, error: true })
+        this.buffers.set(id, null)
+        this.statuses.set(id, { loaded: false, error: true })
       }
     }
   }
 
-  getBuffer(layer: SoundLayer): AudioBuffer | null {
-    return this.buffers.get(layer) ?? null
+  getBuffer(id: SampleId): AudioBuffer | null {
+    return this.buffers.get(id) ?? null
   }
 
-  getStatuses(): Record<SoundLayer, SampleStatus> {
-    const result = {} as Record<SoundLayer, SampleStatus>
-    for (const layer of SOUND_LAYERS) {
-      result[layer] = this.statuses.get(layer) ?? { loaded: false, error: false }
+  getStatuses(): Record<SampleId, SampleStatus> {
+    const result = {} as Record<SampleId, SampleStatus>
+    for (const id of ALL_SAMPLE_IDS) {
+      result[id] = this.statuses.get(id) ?? { loaded: false, error: false }
     }
     return result
   }

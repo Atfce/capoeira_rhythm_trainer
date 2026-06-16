@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import { useAudioEngine } from './composables/useAudioEngine'
 import { usePreset } from './composables/usePreset'
 import { useMixer } from './composables/useMixer'
+import { TRACK_IDS } from './types'
 import TransportControls from './components/TransportControls.vue'
 import StepIndicator from './components/StepIndicator.vue'
 import MixerPanel from './components/MixerPanel.vue'
@@ -18,7 +19,7 @@ const {
   start,
   stop,
   setBpm: setEngineBpm,
-  syncLayerVolume,
+  syncTrack,
 } = useAudioEngine()
 
 const {
@@ -31,10 +32,7 @@ const {
 } = usePreset()
 
 const {
-  layers,
-  volumes,
-  mutes,
-  solos,
+  trackStates,
   effectiveMutes,
   setVolume,
   toggleMute,
@@ -46,10 +44,10 @@ watch(bpm, (val) => {
 })
 
 watch(
-  [volumes, effectiveMutes],
+  [trackStates, effectiveMutes],
   () => {
-    for (const layer of layers) {
-      syncLayerVolume(layer, volumes[layer], effectiveMutes.value[layer])
+    for (const trackId of TRACK_IDS) {
+      syncTrack(trackId, trackStates[trackId].volume, effectiveMutes.value[trackId])
     }
   },
   { deep: true }
@@ -61,8 +59,8 @@ function handleTogglePlay() {
   } else {
     if (!initialized.value) {
       initEngine().then(() => {
-        for (const layer of layers) {
-          syncLayerVolume(layer, volumes[layer], effectiveMutes.value[layer])
+        for (const trackId of TRACK_IDS) {
+          syncTrack(trackId, trackStates[trackId].volume, effectiveMutes.value[trackId])
         }
         start(activePreset.value)
       })
@@ -83,8 +81,8 @@ function handlePresetChange(id: string) {
   if (wasPlaying) start(activePreset.value)
 }
 
-function handleVolume(layer: typeof layers[number], val: number) {
-  setVolume(layer, val)
+function handleVolume(trackId: typeof TRACK_IDS[number], val: number) {
+  setVolume(trackId, val)
 }
 </script>
 
@@ -92,7 +90,7 @@ function handleVolume(layer: typeof layers[number], val: number) {
   <div class="app">
     <header class="header">
       <h1 class="title">Capoeira Rhythm Trainer</h1>
-      <p class="subtitle">Pandeiro Practice</p>
+      <p class="subtitle">Rhythm Practice</p>
     </header>
 
     <TransportControls
@@ -111,17 +109,14 @@ function handleVolume(layer: typeof layers[number], val: number) {
     />
 
     <PatternGrid
-      :pattern="activePreset.pattern"
+      :preset="activePreset"
       :current-step="currentStep"
       :total-steps="activePreset.steps"
       :effective-mutes="effectiveMutes"
     />
 
     <MixerPanel
-      :layers="layers"
-      :volumes="volumes"
-      :mutes="mutes"
-      :solos="solos"
+      :track-states="trackStates"
       :effective-mutes="effectiveMutes"
       @update:volume="handleVolume"
       @toggle-mute="toggleMute"

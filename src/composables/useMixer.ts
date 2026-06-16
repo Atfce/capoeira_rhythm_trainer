@@ -1,60 +1,39 @@
 import { reactive, computed } from 'vue'
-import type { SoundLayer } from '../types'
-import { SOUND_LAYERS } from '../types'
+import type { TrackId, MixerTrackState } from '../types'
+import { TRACK_IDS } from '../types'
 
 export function useMixer() {
-  const layers = SOUND_LAYERS
-
-  const volumes = reactive<Record<SoundLayer, number>>({
-    bass: 0.8,
-    slap: 0.8,
-    jingle: 0.6,
-    shake: 0.7,
+  const trackStates = reactive<Record<TrackId, MixerTrackState>>({
+    pandeiro: { volume: 80, muted: false, soloed: false },
+    berimbau: { volume: 80, muted: false, soloed: false },
+    atabaque: { volume: 80, muted: false, soloed: false },
   })
 
-  const mutes = reactive<Record<SoundLayer, boolean>>({
-    bass: false,
-    slap: false,
-    jingle: false,
-    shake: false,
-  })
-
-  const solos = reactive<Record<SoundLayer, boolean>>({
-    bass: false,
-    slap: false,
-    jingle: false,
-    shake: false,
-  })
-
-  const effectiveMutes = computed<Record<SoundLayer, boolean>>(() => {
-    const anySoloed = layers.some((l) => solos[l])
-    if (!anySoloed) {
-      return { ...mutes }
-    }
-    const result = {} as Record<SoundLayer, boolean>
-    for (const l of layers) {
-      result[l] = !solos[l]
+  // mute 优先级高于 solo: shouldPlay = !muted && (noSolo || soloed)
+  const effectiveMutes = computed<Record<TrackId, boolean>>(() => {
+    const anySoloed = TRACK_IDS.some((id) => trackStates[id].soloed)
+    const result = {} as Record<TrackId, boolean>
+    for (const id of TRACK_IDS) {
+      const { muted, soloed } = trackStates[id]
+      result[id] = muted || (anySoloed && !soloed)
     }
     return result
   })
 
-  function setVolume(layer: SoundLayer, vol: number): void {
-    volumes[layer] = Math.max(0, Math.min(1, vol))
+  function setVolume(trackId: TrackId, vol: number): void {
+    trackStates[trackId].volume = Math.max(0, Math.min(100, vol))
   }
 
-  function toggleMute(layer: SoundLayer): void {
-    mutes[layer] = !mutes[layer]
+  function toggleMute(trackId: TrackId): void {
+    trackStates[trackId].muted = !trackStates[trackId].muted
   }
 
-  function toggleSolo(layer: SoundLayer): void {
-    solos[layer] = !solos[layer]
+  function toggleSolo(trackId: TrackId): void {
+    trackStates[trackId].soloed = !trackStates[trackId].soloed
   }
 
   return {
-    layers,
-    volumes,
-    mutes,
-    solos,
+    trackStates,
     effectiveMutes,
     setVolume,
     toggleMute,

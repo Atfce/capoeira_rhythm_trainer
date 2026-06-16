@@ -1,34 +1,34 @@
 <script setup lang="ts">
-import type { SoundLayer, SampleStatus as SampleStatusType } from '../types'
-import { SOUND_LAYERS, LAYER_LABELS } from '../types'
+import type { SampleId, SampleStatus as SampleStatusType } from '../types'
+import { ALL_SAMPLE_IDS } from '../types'
 
 defineProps<{
-  statuses: Record<SoundLayer, SampleStatusType> | null
+  statuses: Record<SampleId, SampleStatusType> | null
 }>()
 </script>
 
 <template>
   <div class="sample-status">
     <h3 class="section-title">Samples</h3>
-    <div class="status-list">
+    <div class="status-grid">
       <div
-        v-for="layer in SOUND_LAYERS"
-        :key="layer"
+        v-for="id in ALL_SAMPLE_IDS"
+        :key="id"
         class="status-item"
       >
         <span
           class="dot"
           :class="{
-            loaded: statuses && statuses[layer]?.loaded,
-            missing: statuses && statuses[layer]?.error,
+            loaded: statuses && statuses[id]?.loaded,
+            missing: statuses && statuses[id]?.error,
             pending: !statuses,
           }"
         />
-        <span class="label">{{ LAYER_LABELS[layer] }}</span>
+        <span class="label">{{ id }}</span>
       </div>
     </div>
     <p v-if="statuses" class="summary">
-      {{ Object.values(statuses).filter((s) => s.loaded).length }} / {{ SOUND_LAYERS.length }} loaded
+      {{ Object.values(statuses).filter((s) => s.loaded).length }} / {{ ALL_SAMPLE_IDS.length }} loaded
     </p>
   </div>
 </template>
@@ -47,22 +47,23 @@ defineProps<{
   font-weight: 600;
 }
 
-.status-list {
+.status-grid {
   display: flex;
-  gap: 16px;
   flex-wrap: wrap;
+  gap: 8px 14px;
 }
 
 .status-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .dot.loaded {
@@ -78,7 +79,8 @@ defineProps<{
 }
 
 .label {
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
 }
 
 .summary {
